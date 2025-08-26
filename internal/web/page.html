@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oracle Object Finder</title>
+<style>
+/* ========== THEME ========= */
+:root{
+  --bg:#0b1220;--panel:#121a2b;--panel-2:#0f1626;--accent:#7aa2f7;--accent-2:#98b4ff;
+  --ok:#52c41a;--err:#ff6b6b;--text:#e6e6e6;--muted:#9aa4b2;--line:#27324d;--chip:#0f1626;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+:root[data-theme="light"]{
+  --bg:#f4f7fb;--panel:#ffffff;--panel-2:#f2f5fb;--accent:#335dff;--accent-2:#5f80ff;
+  --ok:#27ae60;--err:#e74c3c;--text:#0f1b2d;--muted:#5a6a85;--line:#e8eef6;--chip:#eef3ff;
+  --shadow:0 10px 24px rgba(10,34,89,.08);
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,Roboto,Arial}
+a{color:var(--accent);text-decoration:none}
+.container{max-width:1200px;margin:28px auto;padding:0 18px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,.01)) ,var(--panel);
+  border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px 18px}
+h1{font-size:22px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+h1 .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:inline-block}
+label{font-weight:650}
+small{color:var(--muted)}
+hr{border:none;border-top:1px solid var(--line);margin:12px 0}
+
+/* ========== LAYOUT ========= */
+.toolbar{display:grid;grid-template-columns:1.2fr 1fr auto;gap:12px;align-items:end}
+.toolbar .controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+select,input[type=text]{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel-2);color:var(--text);outline:none}
+select:focus,input[type=text]:focus{box-shadow:0 0 0 3px rgba(122,162,247,.2);border-color:var(--accent)}
+.btn{background:var(--accent);border:none;color:#fff;padding:10px 14px;border-radius:12px;
+  font-weight:700;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.ghost{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+
+/* quick actions */
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ========== DB LIST ========= */
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+legend{padding:0 8px;color:var(--muted)}
+.db-head{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.db-search{flex:1}
+.db-chips{max-height:180px;overflow:auto;border-top:1px dashed var(--line);padding-top:8px}
+.badge{display:inline-flex;align-items:center;background:var(--chip);border:1px solid var(--line);
+  border-radius:999px;padding:5px 10px;margin:4px 6px 0 0;color:var(--muted);gap:8px;white-space:nowrap}
+.badge input{accent-color:var(--accent)}
+.counter{color:var(--muted);font-weight:600}
+
+/* ========== TABLE ========= */
+.table-wrap{margin-top:12px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left}
+.table th{color:var(--muted);font-weight:700;position:sticky;top:0;background:var(--panel)}
+.table tr:hover{background:rgba(122,162,247,.06)}
+.kbd{font:12px/1 Menlo,Consolas,monospace;background:var(--panel-2);padding:2px 6px;border-radius:6px;border:1px solid var(--line)}
+.hl{background:linear-gradient(transparent 70%, rgba(122,162,247,.35) 0)}
+.copy{cursor:pointer;border-bottom:1px dashed var(--line)}
+.meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;color:var(--muted)}
+
+/* ========== TOAST / LOADER / TOGGLE ========= */
+.toast{position:fixed;right:18px;bottom:18px;background:var(--panel);border:1px solid var(--line);
+  padding:10px 12px;border-radius:10px;box-shadow:var(--shadow);opacity:0;transform:translateY(10px);
+  transition:.25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.loader{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.loader.show{display:flex}
+.spinner{width:46px;height:46px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:var(--accent);
+  animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.theme{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.theme input{accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1><span class="logo"></span>Oracle Object Finder
+      <span class="theme">
+        <label for="themeToggle">Тема</label>
+        <input id="themeToggle" type="checkbox" checked>
+      </span>
+    </h1>
+
+    <form id="form" method="post" action="/">
+      <div class="toolbar">
+        <div class="controls">
+          <div>
+            <label>Тип объекта</label>
+            <select name="type" id="type">
+              {{ $sel := .ObjectType }}
+              <option value="0"  {{if eq $sel "0"}}selected{{end}}>Любой объект</option>
+              <option value="1"  {{if eq $sel "1"}}selected{{end}}>USER</option>
+              <option value="2"  {{if eq $sel "2"}}selected{{end}}>TABLE</option>
+              <option value="3"  {{if eq $sel "3"}}selected{{end}}>VIEW</option>
+              <option value="4"  {{if eq $sel "4"}}selected{{end}}>INDEX</option>
+              <option value="5"  {{if eq $sel "5"}}selected{{end}}>PROCEDURE</option>
+              <option value="6"  {{if eq $sel "6"}}selected{{end}}>SYNONYM</option>
+              <option value="7"  {{if eq $sel "7"}}selected{{end}}>PACKAGE</option>
+              <option value="8"  {{if eq $sel "8"}}selected{{end}}>SEQUENCE</option>
+              <option value="9"  {{if eq $sel "9"}}selected{{end}}>FUNCTION</option>
+              <option value="10" {{if eq $sel "10"}}selected{{end}}>TRIGGER</option>
+              <option value="11" {{if eq $sel "11"}}selected{{end}}>DB_LINK</option>
+              <option value="12" {{if eq $sel "12"}}selected{{end}}>TYPE</option>
+            </select>
+          </div>
+          <div>
+            <label>Шаблон (LIKE)</label>
+            <input id="pattern" type="text" name="pattern" placeholder="%MY_OBJECT%" value="{{.Pattern}}" autocomplete="off">
+            <small>Используйте % и _ . Советуем вводить UPPERCASE. Быстрые клавиши: <span class="kbd">/</span> фокус, <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> поиск, <span class="kbd">Ctrl</span> + <span class="kbd">E</span> экспорт.</small>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" type="submit" id="searchBtn">Искать</button>
+          <button class="btn secondary" type="submit" formaction="/export" id="exportBtn">Экспорт в Excel</button>
+          <button class="btn ghost" type="button" id="clearBtn" title="Очистить шаблон">Очистить</button>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend>Базы (пусто = все)</legend>
+        <div class="db-head">
+          <input class="db-search" id="dbFilter" type="text" placeholder="Фильтр по БД (введите часть имени)...">
+          <span class="counter" id="dbCounter"></span>
+          <div class="actions">
+            <button type="button" class="btn ghost" id="checkAll">Выделить все</button>
+            <button type="button" class="btn ghost" id="uncheckAll">Снять все</button>
+            <button type="button" class="btn ghost" id="invertSel">Инвертировать</button>
+          </div>
+        </div>
+        <div class="db-chips" id="dbList">
+          {{ range .Conns }}
+            {{ $checked := index $.SelectedConns .Name }}
+            <label class="badge" data-name="{{.Name}}">
+              <input type="checkbox" name="conn" value="{{.Name}}" {{if $checked}}checked{{end}}>
+              {{.Name}}
+            </label>
+          {{ end }}
+        </div>
+      </fieldset>
+    </form>
+
+    {{ if .Errors }}
+      <div style="margin-top:10px">
+        {{ range .Errors }}<div class="err">⚠ {{ . }}</div>{{ end }}
+      </div>
+    {{ end }}
+
+    {{ if .Results }}
+      <div class="meta">
+        <small>Найдено: <strong>{{len .Results}}</strong> • Время: {{.Took}}</small>
+        <small>Подсказка: клик по значению копирует его в буфер.</small>
+      </div>
+      <div class="table-wrap">
+        <table class="table" id="results">
+          <thead>
+            <tr>
+              <th data-key="DB">DB</th>
+              <th data-key="Type">TYPE</th>
+              <th data-key="Owner">OWNER/USER</th>
+              <th data-key="Name">NAME</th>
+              <th data-key="Host">HOST</th>
+            </tr>
+          </thead>
+          <tbody>
+          {{ range .Results }}
+            <tr>
+              <td class="copy" title="Клик — копировать">{{ .DB }}</td>
+              <td>{{ .Type }}</td>
+              <td class="copy" title="Клик — копировать">{{ .Owner }}</td>
+              <td class="copy highlight" title="Клик — копировать">{{ .Name }}</td>
+              <td class="copy" title="Клик — копировать">{{ .Host }}</td>
+            </tr>
+          {{ end }}
+          </tbody>
+        </table>
+      </div>
+    {{ else }}
+      <div style="margin-top:10px"><small>Нет результатов. Укажи шаблон и базы, затем нажми «Искать».</small></div>
+    {{ end }}
+  </div>
+</div>
+
+<div class="loader" id="loader"><div class="spinner" aria-label="Загрузка"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ====== THEME TOGGLE + SAVE ====== */
+(function(){
+  const toggle = document.getElementById('themeToggle');
+  const saved = localStorage.getItem('oof_theme');
+  if(saved){ document.documentElement.setAttribute('data-theme', saved); toggle.checked = (saved==='dark'); }
+  toggle.addEventListener('change', ()=>{
+    const theme = toggle.checked ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('oof_theme', theme);
+  });
+})();
+
+/* ====== FORM UX ====== */
+const form = document.getElementById('form');
+const loader = document.getElementById('loader');
+const toast = document.getElementById('toast');
+const pattern = document.getElementById('pattern');
+const typeSel = document.getElementById('type');
+const dbList = document.getElementById('dbList');
+const dbFilter = document.getElementById('dbFilter');
+const dbCounter = document.getElementById('dbCounter');
+
+function showToast(msg){
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(()=>toast.classList.remove('show'), 1800);
+}
+function setLoading(on){ on ? loader.classList.add('show') : loader.classList.remove('show'); }
+
+/* сохранение последнего выбора */
+(function restore(){
+  try{
+    const saved = JSON.parse(localStorage.getItem('oof_state')||'{}');
+    if(saved.pattern) pattern.value = saved.pattern;
+    if(saved.type) typeSel.value = saved.type;
+    if(saved.conns && Array.isArray(saved.conns)){
+      const set = new Set(saved.conns);
+      dbList.querySelectorAll('input[type=checkbox][name=conn]').forEach(cb=>{
+        cb.checked = set.has(cb.value);
+      });
+    }
+  }catch(_){}
+  updateDbCounter();
+})();
+function persist(){
+  const conns = Array.from(dbList.querySelectorAll('input[name=conn]:checked')).map(cb=>cb.value);
+  localStorage.setItem('oof_state', JSON.stringify({pattern:pattern.value,type:typeSel.value,conns}));
+}
+
+/* хоткеи */
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='/' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){
+    e.preventDefault(); pattern.focus(); pattern.select();
+  }
+  if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){
+    e.preventDefault(); setLoading(true); form.submit();
+  }
+  if((e.ctrlKey||e.metaKey) && (e.key==='e' || e.key==='E')){
+    e.preventDefault();
+    const btn = document.getElementById('exportBtn');
+    setLoading(true);
+    btn.closest('form').setAttribute('action','/export'); btn.closest('form').submit();
+  }
+});
+
+/* кнопки действий */
+document.getElementById('clearBtn').addEventListener('click', ()=>{ pattern.value=''; pattern.focus(); });
+document.getElementById('checkAll').addEventListener('click', ()=>{
+  dbList.querySelectorAll('input[name=conn]').forEach(cb=>cb.checked=true);
+  updateDbCounter(); persist();
+});
+document.getElementById('uncheckAll').addEventListener('click', ()=>{
+  dbList.querySelectorAll('input[name=conn]').forEach(cb=>cb.checked=false);
+  updateDbCounter(); persist();
+});
+document.getElementById('invertSel').addEventListener('click', ()=>{
+  dbList.querySelectorAll('input[name=conn]').forEach(cb=>cb.checked=!cb.checked);
+  updateDbCounter(); persist();
+});
+
+/* фильтр по списку БД */
+dbFilter.addEventListener('input', ()=>{
+  const q = dbFilter.value.trim().toLowerCase();
+  dbList.querySelectorAll('.badge').forEach(b=>{
+    const show = b.dataset.name.toLowerCase().includes(q);
+    b.style.display = show ? 'inline-flex' : 'none';
+  });
+});
+
+/* счётчик выбранных БД */
+function updateDbCounter(){
+  const total = dbList.querySelectorAll('input[name=conn]').length;
+  const sel = dbList.querySelectorAll('input[name=conn]:checked').length;
+  dbCounter.textContent = `Выбрано: ${sel}/${total}`;
+}
+dbList.addEventListener('change', (e)=>{
+  if(e.target.name==='conn'){ updateDbCounter(); persist(); }
+});
+typeSel.addEventListener('change', persist);
+pattern.addEventListener('change', persist);
+
+/* индикатор загрузки */
+form.addEventListener('submit', ()=>{ setLoading(true); });
+
+/* ====== COPY ON CLICK + HIGHLIGHT ====== */
+document.querySelectorAll('.copy').forEach(td=>{
+  td.addEventListener('click', ()=>{
+    const text = td.textContent.trim();
+    if(!text) return;
+    navigator.clipboard.writeText(text).then(()=>showToast('Скопировано: '+text));
+  });
+});
+
+/* легкая подсветка поискового шаблона в NAME (грубая, убираем % и _) */
+(function highlighter(){
+  const raw = (document.getElementById('pattern')||{}).value||'';
+  const p = raw.replace(/[%_]/g,'').trim();
+  if(!p) return;
+  document.querySelectorAll('td.highlight').forEach(td=>{
+    const txt = td.textContent;
+    const idx = txt.indexOf(p);
+    if(idx>=0){
+      td.innerHTML = txt.slice(0,idx) + '<span class="hl">' + p + '</span>' + txt.slice(idx+p.length);
+    }
+  });
+})();
+
+/* ====== TABLE SORT (client-side) ====== */
+(function sortable(){
+  const table = document.getElementById('results');
+  if(!table) return;
+  const get = (tr, idx)=> (tr.children[idx] || {}).textContent.trim();
+  table.querySelectorAll('th').forEach((th, idx)=>{
+    th.style.cursor='pointer';
+    th.title='Сортировать';
+    let dir = 1;
+    th.addEventListener('click', ()=>{
+      const rows = Array.from(table.tBodies[0].rows);
+      rows.sort((a,b)=>{
+        const A = get(a, idx).toUpperCase();
+        const B = get(b, idx).toUpperCase();
+        if(A<B) return -1*dir;
+        if(A>B) return 1*dir;
+        return 0;
+      });
+      dir *= -1;
+      rows.forEach(r=>table.tBodies[0].appendChild(r));
+    });
+  });
+})();
+</script>
+</body>
+</html>

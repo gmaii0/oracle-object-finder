@@ -1,0 +1,20 @@
+services:
+  oracle-object-finder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: oracle-object-finder
+    env_file:
+      - .env
+    environment:
+      TZ: "Asia/Tashkent"
+
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/diag"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
